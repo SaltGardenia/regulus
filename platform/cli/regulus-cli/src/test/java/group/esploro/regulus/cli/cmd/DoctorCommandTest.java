@@ -5,6 +5,8 @@ import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -36,5 +38,54 @@ class DoctorCommandTest {
         int exit = new CommandLine(new DoctorCommand())
                 .execute("--dir=" + tempDir);
         assertThat(exit).isZero();
+    }
+
+    @Test
+    void passingProjectPrintsThroughTheCommandLineOut(@TempDir Path tempDir) throws IOException {
+        writeWellFormedProject(tempDir);
+        StringWriter sw = new StringWriter();
+
+        int exit = new CommandLine(new DoctorCommand())
+                .setOut(new PrintWriter(sw, true))
+                .execute("--dir=" + tempDir);
+
+        assertThat(exit).isZero();
+        assertThat(sw.toString()).contains(
+                "✓ build.gradle.kts present",
+                "✓ application.yaml present",
+                "✓ ADK dependency declared",
+                "✓ Regulus BOM / module declared",
+                "✓ Regulus YAML root present",
+                "✓ compliance section present",
+                "✓ profiles declared",
+                "regulus doctor: OK");
+    }
+
+    @Test
+    void failingProjectPrintsMissingChecksThroughTheCommandLineOut(@TempDir Path tempDir) {
+        StringWriter sw = new StringWriter();
+
+        int exit = new CommandLine(new DoctorCommand())
+                .setOut(new PrintWriter(sw, true))
+                .execute("--dir=" + tempDir);
+
+        assertThat(exit).isEqualTo(1);
+        assertThat(sw.toString()).contains(
+                "✗ build.gradle.kts missing",
+                "✗ application.yaml missing");
+    }
+
+    private static void writeWellFormedProject(Path tempDir) throws IOException {
+        Files.writeString(tempDir.resolve("build.gradle.kts"),
+                "dependencies {\n" +
+                "    implementation(\"com.google.adk:google-adk:1.2.0\")\n" +
+                "    implementation(\"group.esploro:regulus-ai-adk-plugins\")\n" +
+                "}\n");
+        Path appYaml = tempDir.resolve("src/main/resources/application.yaml");
+        Files.createDirectories(appYaml.getParent());
+        Files.writeString(appYaml,
+                "regulus:\n" +
+                "  compliance:\n" +
+                "    profiles: [eu-ai-act]\n");
     }
 }
