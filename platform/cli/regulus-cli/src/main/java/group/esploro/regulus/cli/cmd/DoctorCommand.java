@@ -1,8 +1,11 @@
 package group.esploro.regulus.cli.cmd;
 
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
+import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -25,53 +28,57 @@ public final class DoctorCommand implements Callable<Integer> {
     @Option(names = "--dir", description = "Project directory to inspect (default: cwd).")
     private Path projectDir = Path.of(".");
 
+    @Spec
+    CommandSpec spec;
+
     @Override
     public Integer call() throws Exception {
+        PrintWriter out = spec != null ? spec.commandLine().getOut() : new PrintWriter(System.out, true);
         boolean ok = true;
 
         Path buildFile = projectDir.resolve("build.gradle.kts");
         Path appYaml = projectDir.resolve("src/main/resources/application.yaml");
 
-        ok &= check(buildFile, "build.gradle.kts");
-        ok &= check(appYaml, "application.yaml");
+        ok &= check(buildFile, "build.gradle.kts", out);
+        ok &= check(appYaml, "application.yaml", out);
 
         if (Files.exists(buildFile)) {
             String build = Files.readString(buildFile);
-            ok &= contains(build, "com.google.adk:google-adk", "ADK dependency declared");
-            ok &= contains(build, "group.esploro", "Regulus BOM / module declared");
+            ok &= contains(build, "com.google.adk:google-adk", "ADK dependency declared", out);
+            ok &= contains(build, "group.esploro", "Regulus BOM / module declared", out);
         }
 
         if (Files.exists(appYaml)) {
             String yaml = Files.readString(appYaml);
-            ok &= contains(yaml, "regulus:", "Regulus YAML root present");
-            ok &= contains(yaml, "compliance:", "compliance section present");
-            ok &= contains(yaml, "profiles:", "profiles declared");
+            ok &= contains(yaml, "regulus:", "Regulus YAML root present", out);
+            ok &= contains(yaml, "compliance:", "compliance section present", out);
+            ok &= contains(yaml, "profiles:", "profiles declared", out);
         }
 
         if (ok) {
-            System.out.println("regulus doctor: OK");
+            out.println("regulus doctor: OK");
             return 0;
         }
-        System.out.println();
-        System.out.println("Some checks failed. See above. For details: https://github.com/esploro-group/regulus/blob/main/documentation/docs/reference/cli.md");
+        out.println();
+        out.println("Some checks failed. See above. For details: https://github.com/esploro-group/regulus/blob/main/documentation/docs/reference/cli.md");
         return 1;
     }
 
-    private boolean check(Path file, String label) {
+    private boolean check(Path file, String label, PrintWriter out) {
         if (Files.exists(file)) {
-            System.out.println("✓ " + label + " present");
+            out.println("✓ " + label + " present");
             return true;
         }
-        System.out.println("✗ " + label + " missing");
+        out.println("✗ " + label + " missing");
         return false;
     }
 
-    private boolean contains(String body, String needle, String label) {
+    private boolean contains(String body, String needle, String label, PrintWriter out) {
         if (body.contains(needle)) {
-            System.out.println("✓ " + label);
+            out.println("✓ " + label);
             return true;
         }
-        System.out.println("✗ " + label + " (missing '" + needle + "')");
+        out.println("✗ " + label + " (missing '" + needle + "')");
         return false;
     }
 }

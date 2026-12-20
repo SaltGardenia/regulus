@@ -140,6 +140,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus doctor` now prints through picocli's `out` writer (via a `@Spec CommandSpec`) instead of `System.out`, so tests and callers can capture its output (#200).
 - The Python adapter's `Decision.from_json()` now raises `TypeError` when `decision` is not a string, when `control`, `code`, `reason`, `clause`, or `message` is neither a string nor `None`, or when `audit` is neither a mapping nor `None` (so `check()` fails closed), and `RegulusClient.health()` now raises `RegulusUnavailableError` (`Could not read health: unexpected response`) when `/v1/health` returns valid JSON that is not an object (#198).
 - `regulus init` now writes messages through picocli's `out`/`err` writers (and `Scaffold.create(req, out, err)`, falling back to `System.out`/`System.err` when called directly) instead of printing directly to global streams (#195).
 - The Python adapter now converts plain context fields (`regulus.purpose_code`,

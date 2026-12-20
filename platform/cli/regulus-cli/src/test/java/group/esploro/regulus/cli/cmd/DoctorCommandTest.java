@@ -5,6 +5,8 @@ import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -14,9 +16,14 @@ class DoctorCommandTest {
 
     @Test
     void emptyDirFailsWithMissingBuildFiles(@TempDir Path tempDir) {
+        StringWriter output = new StringWriter();
         int exit = new CommandLine(new DoctorCommand())
+                .setOut(new PrintWriter(output))
                 .execute("--dir=" + tempDir);
         assertThat(exit).isEqualTo(1);
+        assertThat(output.toString())
+                .contains("✗ build.gradle.kts missing")
+                .contains("✗ application.yaml missing");
     }
 
     @Test
@@ -33,8 +40,15 @@ class DoctorCommandTest {
                 "  compliance:\n" +
                 "    profiles: [eu-ai-act]\n");
 
+        StringWriter output = new StringWriter();
         int exit = new CommandLine(new DoctorCommand())
+                .setOut(new PrintWriter(output))
                 .execute("--dir=" + tempDir);
         assertThat(exit).isZero();
+        assertThat(output.toString())
+                .contains("✓ build.gradle.kts present")
+                .contains("✓ ADK dependency declared")
+                .contains("✓ Regulus YAML root present")
+                .contains("regulus doctor: OK");
     }
 }
