@@ -130,6 +130,17 @@ async def test_record_raises_unavailable_on_an_unreadable_200():
     assert isinstance(exc.value.__cause__, json.JSONDecodeError)
 
 
+@pytest.mark.parametrize("body", [[], "ok", 1, None])
+async def test_record_raises_unavailable_on_a_non_object_json_200(body):
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=json.dumps(body), headers={"content-type": "application/json"})
+    )
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await client.record({}, type="model", operation="model.call")
+    assert str(exc.value) == "Could not record model.call: unexpected response"
+
+
 async def test_health_raises_unavailable_on_an_unreadable_200():
     transport = httpx.MockTransport(lambda request: httpx.Response(200, text="<html>oops</html>"))
     async with RegulusClient("http://x", transport=transport) as client:
@@ -266,6 +277,26 @@ async def test_kill_switch_raises_unavailable_on_an_unreadable_200(call, message
             await call(client)
     assert str(exc.value) == message
     assert isinstance(exc.value.__cause__, json.JSONDecodeError)
+
+
+@pytest.mark.parametrize(("call", "message"), [
+    (lambda c: c.kill_switch("app:bank"), "Could not read kill switch app:bank: unexpected response"),
+    (lambda c: c.activate_kill_switch("app:bank", "alice", "drill"),
+     "Could not activate kill switch app:bank: unexpected response"),
+    (lambda c: c.request_kill_switch_deactivation("app:bank", "alice", "drill"),
+     "Could not request deactivation of kill switch app:bank: unexpected response"),
+    (lambda c: c.confirm_kill_switch_deactivation("app:bank", "bob"),
+     "Could not confirm deactivation of kill switch app:bank: unexpected response"),
+])
+@pytest.mark.parametrize("body", [[1, 2], "ok", None])
+async def test_kill_switch_raises_unavailable_on_a_non_object_json_200(call, message, body):
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=json.dumps(body), headers={"content-type": "application/json"})
+    )
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await call(client)
+    assert str(exc.value) == message
 
 
 async def test_kill_switch_error_status_still_raises_http_status_error():

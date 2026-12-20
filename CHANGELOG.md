@@ -140,6 +140,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter's `RegulusClient.record()` and kill-switch methods raise `RegulusUnavailableError` when the server answers 200 with JSON that is not an object, as `health()` already does (#205).
 - `regulus policy test` rejects two fixtures with the same name in one file, so every PASS/FAIL line names exactly one fixture (#204).
 - `regulus doctor` now writes every line through picocli's `out` writer, so the output can be captured in tests and redirected by the Gradle task (#200).
 - The Python adapter's `Decision.from_json()` now raises `TypeError` when `decision` is not a string, when `control`, `code`, `reason`, `clause`, or `message` is neither a string nor `None`, or when `audit` is neither a mapping nor `None` (so `check()` fails closed), and `RegulusClient.health()` now raises `RegulusUnavailableError` (`Could not read health: unexpected response`) when `/v1/health` returns valid JSON that is not an object (#198).

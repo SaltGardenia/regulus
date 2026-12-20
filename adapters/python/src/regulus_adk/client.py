@@ -249,7 +249,8 @@ class RegulusClient:
         message: str | None = None,
         details: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Appends an action to the audit chain. Raises ``RegulusUnavailableError`` on failure."""
+        """Appends an action to the audit chain. Raises ``RegulusUnavailableError`` on failure,
+        including a 200 answer whose JSON body is not an object."""
         body: dict[str, Any] = {"context": context, "type": type, "operation": operation, "outcome": outcome}
         if resource is not None:
             body["resource"] = resource
@@ -264,9 +265,12 @@ class RegulusClient:
         if r.status_code != 200:
             raise RegulusUnavailableError(f"Could not record {operation}: HTTP {r.status_code} {r.text[:200]}")
         try:
-            return r.json()
+            payload = r.json()
         except ValueError as e:
             raise RegulusUnavailableError(f"Could not record {operation}: unreadable response") from e
+        if not isinstance(payload, dict):
+            raise RegulusUnavailableError(f"Could not record {operation}: unexpected response")
+        return payload
 
     # ── kill switch (operators) ──────────────────────────────────────────────
     # Scopes: "global", "app:<app_name>", "tenant:<tenant_id>", "agent:<agent_name>".
@@ -293,11 +297,16 @@ class RegulusClient:
         r = await self._http.request(method, path, json=body)
         r.raise_for_status()
         try:
-            return r.json()
+            payload = r.json()
         except ValueError as e:
             raise RegulusUnavailableError(
                 f"Could not {_KILL_SWITCH_ACTIONS[action]} kill switch {scope}: unreadable response"
             ) from e
+        if not isinstance(payload, dict):
+            raise RegulusUnavailableError(
+                f"Could not {_KILL_SWITCH_ACTIONS[action]} kill switch {scope}: unexpected response"
+            )
+        return payload
 
     async def __aenter__(self) -> "RegulusClient":
         return self
